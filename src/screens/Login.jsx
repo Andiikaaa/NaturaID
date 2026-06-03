@@ -15,6 +15,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 
 import {
@@ -32,6 +33,15 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 
+// IMPORT ASYNC STORAGE
+import AsyncStorage
+  from "@react-native-async-storage/async-storage";
+
+// IMPORT SUPABASE
+import {
+  supabase,
+} from "../libs/supabase";
+
 const { width } =
   Dimensions.get("window");
 
@@ -43,14 +53,16 @@ export default function Login() {
   const [email, setEmail] =
     useState("");
 
-  const [password, setPassword] =
+  const [password,
+    setPassword] =
     useState("");
 
   const [showPassword,
     setShowPassword] =
     useState(false);
 
-  const [loading, setLoading] =
+  const [loading,
+    setLoading] =
     useState(false);
 
   // ANIMATION
@@ -78,6 +90,7 @@ export default function Login() {
 
     // MAIN ANIMATION
     Animated.parallel([
+
       Animated.timing(
         fadeAnim,
         {
@@ -106,11 +119,14 @@ export default function Login() {
           useNativeDriver: true,
         }
       ),
+
     ]).start();
 
     // FLOATING ANIMATION
     Animated.loop(
+
       Animated.sequence([
+
         Animated.timing(
           floatingAnim,
           {
@@ -128,28 +144,85 @@ export default function Login() {
             useNativeDriver: true,
           }
         ),
+
       ])
+
     ).start();
 
   }, []);
 
-  const handleLogin = () => {
+  // LOGIN FUNCTION
+  const handleLogin =
+    async () => {
 
-    setLoading(true);
+    // VALIDASI
+    if (!email || !password) {
 
-    setTimeout(() => {
+      Alert.alert(
+        "Error",
+        "Email dan Password wajib diisi"
+      );
 
-      setLoading(false);
+      return;
+    }
 
-      navigation.navigate(
+    try {
+
+      setLoading(true);
+
+      // LOGIN SUPABASE
+      const {
+        data,
+        error,
+      } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+      if (error) {
+
+        Alert.alert(
+          "Error",
+          "Email atau Password salah"
+        );
+
+        return;
+      }
+
+      // SIMPAN TOKEN
+      await AsyncStorage.setItem(
+        "userData",
+
+        JSON.stringify({
+          token:
+            data.session
+              .access_token,
+        })
+      );
+
+      // NAVIGATE KE MAIN
+      navigation.replace(
         "Main"
       );
 
-    }, 1500);
+    } catch (error) {
+
+      Alert.alert(
+        "Error",
+        error.message
+      );
+
+    } finally {
+
+      setLoading(false);
+    }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={styles.container}
+    >
 
       {/* BACKGROUND CIRCLE */}
       <Animated.View
@@ -196,14 +269,17 @@ export default function Login() {
               opacity: fadeAnim,
 
               transform: [
+
                 {
                   translateY:
                     slideAnim,
                 },
 
                 {
-                  scale: scaleAnim,
+                  scale:
+                    scaleAnim,
                 },
+
               ],
             },
           ]}
@@ -211,7 +287,10 @@ export default function Login() {
 
           {/* TOP */}
           <View style={styles.top}>
-            <Text style={styles.logo}>
+
+            <Text
+              style={styles.logo}
+            >
               Nature ID
             </Text>
 
@@ -221,17 +300,22 @@ export default function Login() {
               Discover beautiful
               tourism destinations 🌿
             </Text>
+
           </View>
 
           {/* CARD */}
           <View style={styles.card}>
 
-            <Text style={styles.title}>
+            <Text
+              style={styles.title}
+            >
               Welcome Back 👋
             </Text>
 
             {/* EMAIL */}
-            <View style={styles.inputBox}>
+            <View
+              style={styles.inputBox}
+            >
 
               <Mail
                 size={20}
@@ -250,7 +334,9 @@ export default function Login() {
             </View>
 
             {/* PASSWORD */}
-            <View style={styles.inputBox}>
+            <View
+              style={styles.inputBox}
+            >
 
               <Lock
                 size={20}
@@ -277,17 +363,23 @@ export default function Login() {
                   )
                 }
               >
+
                 {showPassword ? (
+
                   <EyeOff
                     size={20}
                     color="#777"
                   />
+
                 ) : (
+
                   <Eye
                     size={20}
                     color="#777"
                   />
+
                 )}
+
               </TouchableOpacity>
 
             </View>
@@ -300,10 +392,13 @@ export default function Login() {
             >
 
               {loading ? (
+
                 <ActivityIndicator
                   color="#fff"
                 />
+
               ) : (
+
                 <Text
                   style={
                     styles.buttonText
@@ -311,6 +406,7 @@ export default function Login() {
                 >
                   LOGIN
                 </Text>
+
               )}
 
             </TouchableOpacity>
@@ -319,8 +415,11 @@ export default function Login() {
             <View
               style={styles.footer}
             >
+
               <Text
-                style={styles.footerText}
+                style={
+                  styles.footerText
+                }
               >
                 Don't have account?
               </Text>
@@ -332,6 +431,7 @@ export default function Login() {
                   )
                 }
               >
+
                 <Text
                   style={
                     styles.signupText
@@ -339,7 +439,9 @@ export default function Login() {
                 >
                   Sign Up
                 </Text>
+
               </TouchableOpacity>
+
             </View>
 
           </View>
@@ -347,6 +449,7 @@ export default function Login() {
         </Animated.View>
 
       </KeyboardAvoidingView>
+
     </SafeAreaView>
   );
 }
@@ -363,6 +466,7 @@ const styles = StyleSheet.create({
     width: 300,
     height: 300,
     borderRadius: 150,
+
     backgroundColor:
       "rgba(0,150,136,0.15)",
 
@@ -375,6 +479,7 @@ const styles = StyleSheet.create({
     width: 250,
     height: 250,
     borderRadius: 125,
+
     backgroundColor:
       "rgba(0,150,136,0.12)",
 
@@ -416,6 +521,7 @@ const styles = StyleSheet.create({
     padding: 25,
 
     shadowColor: "#009688",
+
     shadowOffset: {
       width: 0,
       height: 10,

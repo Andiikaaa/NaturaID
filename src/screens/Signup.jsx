@@ -15,6 +15,7 @@ import {
   Platform,
   ActivityIndicator,
   ScrollView,
+  Alert,
 } from "react-native";
 
 import {
@@ -33,15 +34,22 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 
-export default function Signup() {
+// IMPORT SUPABASE
+import {
+  supabase,
+} from "../libs/supabase";
+
+export default function Register() {
 
   const navigation =
     useNavigation();
 
-  const [name, setName] =
+  const [fullName,
+    setFullName] =
     useState("");
 
-  const [email, setEmail] =
+  const [email,
+    setEmail] =
     useState("");
 
   const [password,
@@ -60,7 +68,8 @@ export default function Signup() {
     setShowConfirmPassword] =
     useState(false);
 
-  const [loading, setLoading] =
+  const [loading,
+    setLoading] =
     useState(false);
 
   // ANIMATION
@@ -77,6 +86,7 @@ export default function Signup() {
   useEffect(() => {
 
     Animated.parallel([
+
       Animated.timing(
         fadeAnim,
         {
@@ -95,27 +105,112 @@ export default function Signup() {
           useNativeDriver: true,
         }
       ),
+
     ]).start();
 
   }, []);
 
-  const handleSignup = () => {
+  // REGISTER FUNCTION
+  const handleRegister =
+    async () => {
 
-    setLoading(true);
+    // VALIDASI
+    if (
+      !fullName ||
+      !email ||
+      !password ||
+      !confirmPassword
+    ) {
 
-    setTimeout(() => {
+      Alert.alert(
+        "Error",
+        "Semua field wajib diisi"
+      );
 
-      setLoading(false);
+      return;
+    }
+
+    if (
+      password !==
+      confirmPassword
+    ) {
+
+      Alert.alert(
+        "Error",
+        "Password tidak sama"
+      );
+
+      return;
+    }
+
+    try {
+
+      setLoading(true);
+
+      // AUTH REGISTER
+      const {
+        data,
+        error,
+      } =
+        await supabase.auth.signUp({
+          email,
+          password,
+        });
+
+      if (error)
+        throw error;
+
+      // INSERT USERS TABLE
+      await supabase
+        .from("users")
+        .insert({
+          id:
+            data.user.id,
+
+          full_name:
+            fullName,
+
+          email: email,
+
+          photo_url:
+            "https://images.unsplash.com/photo-1494790108377-be9c29b29330",
+
+          followers_count: 0,
+
+          following_count: 0,
+
+          total_post: 0,
+
+          created_at:
+            new Date(),
+        });
+
+      Alert.alert(
+        "Success",
+        "Register berhasil"
+      );
 
       navigation.navigate(
         "Login"
       );
 
-    }, 1500);
+    } catch (error) {
+
+      Alert.alert(
+        "Error",
+        error.message
+      );
+
+    } finally {
+
+      setLoading(false);
+    }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={styles.container}
+    >
 
       {/* BACKGROUND */}
       <View style={styles.circle1} />
@@ -154,7 +249,10 @@ export default function Signup() {
 
             {/* HEADER */}
             <View style={styles.top}>
-              <Text style={styles.logo}>
+
+              <Text
+                style={styles.logo}
+              >
                 Nature ID
               </Text>
 
@@ -164,17 +262,23 @@ export default function Signup() {
                 Create your tourism
                 account 🌿
               </Text>
+
             </View>
 
             {/* CARD */}
             <View style={styles.card}>
 
-              <Text style={styles.title}>
+              <Text
+                style={styles.title}
+              >
                 Sign Up ✨
               </Text>
 
-              {/* NAME */}
-              <View style={styles.inputBox}>
+              {/* FULL NAME */}
+              <View
+                style={styles.inputBox}
+              >
+
                 <User
                   size={20}
                   color="#009688"
@@ -182,14 +286,20 @@ export default function Signup() {
 
                 <TextInput
                   placeholder="Full Name"
-                  value={name}
-                  onChangeText={setName}
+                  value={fullName}
+                  onChangeText={
+                    setFullName
+                  }
                   style={styles.input}
                 />
+
               </View>
 
               {/* EMAIL */}
-              <View style={styles.inputBox}>
+              <View
+                style={styles.inputBox}
+              >
+
                 <Mail
                   size={20}
                   color="#009688"
@@ -198,14 +308,20 @@ export default function Signup() {
                 <TextInput
                   placeholder="Email"
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={
+                    setEmail
+                  }
                   keyboardType="email-address"
                   style={styles.input}
                 />
+
               </View>
 
               {/* PASSWORD */}
-              <View style={styles.inputBox}>
+              <View
+                style={styles.inputBox}
+              >
+
                 <Lock
                   size={20}
                   color="#009688"
@@ -230,22 +346,32 @@ export default function Signup() {
                     )
                   }
                 >
+
                   {showPassword ? (
+
                     <EyeOff
                       size={20}
                       color="#777"
                     />
+
                   ) : (
+
                     <Eye
                       size={20}
                       color="#777"
                     />
+
                   )}
+
                 </TouchableOpacity>
+
               </View>
 
               {/* CONFIRM PASSWORD */}
-              <View style={styles.inputBox}>
+              <View
+                style={styles.inputBox}
+              >
+
                 <Lock
                   size={20}
                   color="#009688"
@@ -272,32 +398,44 @@ export default function Signup() {
                     )
                   }
                 >
+
                   {showConfirmPassword ? (
+
                     <EyeOff
                       size={20}
                       color="#777"
                     />
+
                   ) : (
+
                     <Eye
                       size={20}
                       color="#777"
                     />
+
                   )}
+
                 </TouchableOpacity>
+
               </View>
 
               {/* BUTTON */}
               <TouchableOpacity
                 style={styles.button}
                 activeOpacity={0.8}
-                onPress={handleSignup}
+                onPress={
+                  handleRegister
+                }
               >
 
                 {loading ? (
+
                   <ActivityIndicator
                     color="#fff"
                   />
+
                 ) : (
+
                   <Text
                     style={
                       styles.buttonText
@@ -305,6 +443,7 @@ export default function Signup() {
                   >
                     SIGN UP
                   </Text>
+
                 )}
 
               </TouchableOpacity>
@@ -313,8 +452,11 @@ export default function Signup() {
               <View
                 style={styles.footer}
               >
+
                 <Text
-                  style={styles.footerText}
+                  style={
+                    styles.footerText
+                  }
                 >
                   Already have account?
                 </Text>
@@ -326,6 +468,7 @@ export default function Signup() {
                     )
                   }
                 >
+
                   <Text
                     style={
                       styles.loginText
@@ -333,7 +476,9 @@ export default function Signup() {
                   >
                     Login
                   </Text>
+
                 </TouchableOpacity>
+
               </View>
 
             </View>
@@ -343,6 +488,7 @@ export default function Signup() {
         </ScrollView>
 
       </KeyboardAvoidingView>
+
     </SafeAreaView>
   );
 }
@@ -358,6 +504,7 @@ const styles = StyleSheet.create({
     width: 280,
     height: 280,
     borderRadius: 140,
+
     backgroundColor:
       "rgba(0,150,136,0.12)",
 
@@ -370,6 +517,7 @@ const styles = StyleSheet.create({
     width: 230,
     height: 230,
     borderRadius: 115,
+
     backgroundColor:
       "rgba(0,150,136,0.10)",
 
@@ -381,6 +529,7 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     justifyContent: "center",
+
     paddingHorizontal: 25,
     paddingVertical: 50,
   },
@@ -409,6 +558,7 @@ const styles = StyleSheet.create({
     padding: 25,
 
     shadowColor: "#009688",
+
     shadowOffset: {
       width: 0,
       height: 10,

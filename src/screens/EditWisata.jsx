@@ -11,6 +11,8 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  Alert,
+  Image,
 } from "react-native";
 
 import {
@@ -26,7 +28,18 @@ import {
   useRoute,
 } from "@react-navigation/native";
 
-import axios from "axios";
+// IMAGE PICKER
+import * as ImagePicker
+  from "expo-image-picker";
+
+// IMAGE MANIPULATOR
+import * as ImageManipulator
+  from "expo-image-manipulator";
+
+// SUPABASE
+import {
+  supabase,
+} from "../libs/supabase";
 
 export default function EditWisata() {
 
@@ -36,125 +49,282 @@ export default function EditWisata() {
   const route =
     useRoute();
 
-  // AMBIL ID
-  const { wisataId } =
-    route.params;
+  // OPTIONAL PARAMS
+  const wisataId =
+    route.params?.wisataId;
 
   // STATE
-  const [nama, setNama] =
+  const [namaWisata,
+    setNamaWisata] =
     useState("");
 
-  const [lokasi, setLokasi] =
+  const [lokasi,
+    setLokasi] =
     useState("");
 
-  const [gambar, setGambar] =
+  const [deskripsi,
+    setDeskripsi] =
     useState("");
 
-  const [deskripsi, setDeskripsi] =
+  const [kategori,
+    setKategori] =
     useState("");
 
-  const [rating, setRating] =
+  const [harga,
+    setHarga] =
     useState("");
 
-  const [harga, setHarga] =
-    useState("");
+  const [image,
+    setImage] =
+    useState(null);
 
-  const [loading, setLoading] =
-    useState(true);
+  const [loading,
+    setLoading] =
+    useState(false);
 
-  // GET DATA
+  // GET DATA EDIT
   useEffect(() => {
-    getWisata();
+
+    if (wisataId) {
+      getWisata();
+    }
+
   }, []);
 
+  // GET DATA
   const getWisata =
     async () => {
 
     try {
 
-      const response =
-        await axios.get(
-          `https://6a1316e278d0434e0d5dcaee.mockapi.io/naturaid/wisata/${wisataId}`
-        );
+      setLoading(true);
 
-      setNama(
-        response.data.nama
+      const {
+        data,
+        error,
+      } =
+        await supabase
+          .from("wisata")
+          .select("*")
+          .eq("id", wisataId)
+          .single();
+
+      if (error)
+        throw error;
+
+      setNamaWisata(
+        data.nama_wisata
       );
 
       setLokasi(
-        response.data.lokasi
-      );
-
-      setGambar(
-        response.data.gambar
+        data.lokasi
       );
 
       setDeskripsi(
-        response.data.deskripsi
+        data.deskripsi
       );
 
-      setRating(
-        response.data.rating
+      setKategori(
+        data.kategori
       );
 
       setHarga(
-        response.data.harga
+        data.harga
       );
 
-      setLoading(false);
+      setImage(
+        data.image_url
+      );
 
     } catch (error) {
 
       console.log(error);
 
+    } finally {
+
       setLoading(false);
     }
   };
 
-  // UPDATE DATA
-  const handleUpdate =
+  // PICK IMAGE
+  const handleImagePick =
+    async () => {
+
+    const permissionResult =
+      await ImagePicker.requestCameraPermissionsAsync();
+
+    if (
+      !permissionResult.granted
+    ) {
+
+      Alert.alert(
+        "Permission required",
+        "Camera permission dibutuhkan"
+      );
+
+      return;
+    }
+
+    let result =
+      await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 1,
+      });
+
+    if (!result.canceled) {
+
+      const manipulatedImage =
+        await ImageManipulator.manipulateAsync(
+          result.assets[0].uri,
+
+          [
+            {
+              resize: {
+                width: 1920,
+              },
+            },
+          ],
+
+          {
+            compress: 1,
+
+            format:
+              ImageManipulator
+                .SaveFormat.JPEG,
+          }
+        );
+
+      setImage(
+        manipulatedImage.uri
+      );
+    }
+  };
+
+  // UPLOAD DATA
+  const handleUpload =
     async () => {
 
     try {
 
-      await axios.put(
-        `https://6a1316e278d0434e0d5dcaee.mockapi.io/naturaid/wisata/${wisataId}`,
-        {
-          nama,
-          lokasi,
-          gambar,
-          deskripsi,
-          rating,
-          harga,
-        }
-      );
+      setLoading(true);
 
-      alert(
-        "Data berhasil diupdate"
+      if (!image) {
+
+        Alert.alert(
+          "Error",
+          "Pilih gambar terlebih dahulu"
+        );
+
+        return;
+      }
+
+      // FILENAME
+      let filename =
+        image.substring(
+          image.lastIndexOf("/") + 1
+        );
+
+      // FETCH IMAGE
+      const response =
+        await fetch(image);
+
+      const arrayBuffer =
+        await response.arrayBuffer();
+
+      // UPLOAD STORAGE
+      const {
+        error: uploadError,
+      } =
+        await supabase.storage
+          .from("wisata")
+          .upload(
+            filename,
+            arrayBuffer,
+            {
+              contentType:
+                "image/jpeg",
+
+              upsert: true,
+            }
+          );
+
+      if (uploadError)
+        throw uploadError;
+
+      // GET URL
+      const {
+        data: { publicUrl },
+      } =
+        supabase.storage
+          .from("wisata")
+          .getPublicUrl(
+            filename
+          );
+
+      // INSERT DATABASE
+      const { error } =
+        await supabase
+          .from("wisata")
+          .insert({
+            nama_wisata:
+              namaWisata,
+
+            lokasi,
+
+            deskripsi,
+
+            kategori,
+
+            harga,
+
+            rating: 5,
+
+            image_url:
+              publicUrl,
+          });
+
+      if (error)
+        throw error;
+
+      Alert.alert(
+        "Success",
+        "Wisata berhasil ditambahkan"
       );
 
       navigation.goBack();
 
     } catch (error) {
 
-      console.log(error);
+      Alert.alert(
+        "Error",
+        error.message
+      );
+
+    } finally {
+
+      setLoading(false);
     }
   };
 
   // LOADING
   if (loading) {
+
     return (
       <View style={styles.loading}>
         <ActivityIndicator
           size="large"
-          color="blue"
+          color="#009688"
         />
       </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={styles.container}
+    >
 
       {/* HEADER */}
       <View style={styles.header}>
@@ -165,14 +335,16 @@ export default function EditWisata() {
             navigation.goBack()
           }
         >
+
           <ArrowLeft
             size={24}
             color="#111"
           />
+
         </TouchableOpacity>
 
         <Text style={styles.title}>
-          Edit Wisata
+          Upload Wisata
         </Text>
 
       </View>
@@ -192,8 +364,10 @@ export default function EditWisata() {
 
           <TextInput
             style={styles.input}
-            value={nama}
-            onChangeText={setNama}
+            value={namaWisata}
+            onChangeText={
+              setNamaWisata
+            }
             placeholder="Nama wisata"
           />
 
@@ -205,20 +379,10 @@ export default function EditWisata() {
           <TextInput
             style={styles.input}
             value={lokasi}
-            onChangeText={setLokasi}
+            onChangeText={
+              setLokasi
+            }
             placeholder="Lokasi wisata"
-          />
-
-          {/* GAMBAR */}
-          <Text style={styles.label}>
-            URL Gambar
-          </Text>
-
-          <TextInput
-            style={styles.input}
-            value={gambar}
-            onChangeText={setGambar}
-            placeholder="URL gambar"
           />
 
           {/* DESKRIPSI */}
@@ -239,16 +403,18 @@ export default function EditWisata() {
             multiline
           />
 
-          {/* RATING */}
+          {/* KATEGORI */}
           <Text style={styles.label}>
-            Rating
+            Kategori
           </Text>
 
           <TextInput
             style={styles.input}
-            value={rating}
-            onChangeText={setRating}
-            placeholder="Rating"
+            value={kategori}
+            onChangeText={
+              setKategori
+            }
+            placeholder="Kategori wisata"
           />
 
           {/* HARGA */}
@@ -263,18 +429,62 @@ export default function EditWisata() {
             placeholder="Harga wisata"
           />
 
-          {/* BUTTON UPDATE */}
+          {/* IMAGE PREVIEW */}
+          {image && (
+
+            <Image
+              source={{
+                uri: image,
+              }}
+              style={styles.preview}
+            />
+
+          )}
+
+          {/* BUTTON IMAGE */}
           <TouchableOpacity
-            style={styles.button}
-            onPress={handleUpdate}
+            style={styles.imageBtn}
+            onPress={
+              handleImagePick
+            }
           >
+
             <Text
               style={
-                styles.buttonText
+                styles.imageBtnText
               }
             >
-              Update Wisata
+              Pilih Gambar
             </Text>
+
+          </TouchableOpacity>
+
+          {/* BUTTON UPLOAD */}
+          <TouchableOpacity
+            style={styles.button}
+            onPress={
+              handleUpload
+            }
+          >
+
+            {loading ? (
+
+              <ActivityIndicator
+                color="#fff"
+              />
+
+            ) : (
+
+              <Text
+                style={
+                  styles.buttonText
+                }
+              >
+                Upload Wisata
+              </Text>
+
+            )}
+
           </TouchableOpacity>
 
         </View>
@@ -285,97 +495,136 @@ export default function EditWisata() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles =
+  StyleSheet.create({
 
-  loading: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    loading: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+    },
 
-  container: {
-    flex: 1,
-    backgroundColor: "#fff",
-  },
+    container: {
+      flex: 1,
+      backgroundColor: "#fff",
+    },
 
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
 
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-  },
+      paddingHorizontal: 20,
+      paddingVertical: 20,
+    },
 
-  backBtn: {
-    width: 50,
-    height: 50,
+    backBtn: {
+      width: 50,
+      height: 50,
 
-    borderRadius: 25,
+      borderRadius: 25,
 
-    backgroundColor: "#F5F5F5",
+      backgroundColor:
+        "#F5F5F5",
 
-    justifyContent: "center",
-    alignItems: "center",
-  },
+      justifyContent:
+        "center",
 
-  title: {
-    fontSize: 28,
-    fontWeight: "bold",
+      alignItems: "center",
+    },
 
-    marginLeft: 15,
+    title: {
+      fontSize: 28,
+      fontWeight: "bold",
 
-    color: "#111",
-  },
+      marginLeft: 15,
 
-  form: {
-    paddingHorizontal: 25,
-    paddingBottom: 40,
-  },
+      color: "#111",
+    },
 
-  label: {
-    fontSize: 16,
-    fontWeight: "600",
+    form: {
+      paddingHorizontal: 25,
+      paddingBottom: 40,
+    },
 
-    marginBottom: 10,
-    marginTop: 20,
+    label: {
+      fontSize: 16,
+      fontWeight: "600",
 
-    color: "#111",
-  },
+      marginBottom: 10,
+      marginTop: 20,
 
-  input: {
-    backgroundColor: "#F5F5F5",
+      color: "#111",
+    },
 
-    borderRadius: 18,
+    input: {
+      backgroundColor:
+        "#F5F5F5",
 
-    paddingHorizontal: 18,
-    paddingVertical: 16,
+      borderRadius: 18,
 
-    fontSize: 15,
+      paddingHorizontal: 18,
+      paddingVertical: 16,
 
-    color: "#111",
-  },
+      fontSize: 15,
 
-  textArea: {
-    height: 140,
-    textAlignVertical: "top",
-  },
+      color: "#111",
+    },
 
-  button: {
-    backgroundColor: "#009688",
+    textArea: {
+      height: 140,
+      textAlignVertical: "top",
+    },
 
-    height: 60,
+    preview: {
+      width: "100%",
+      height: 220,
 
-    borderRadius: 20,
+      borderRadius: 20,
 
-    justifyContent: "center",
-    alignItems: "center",
+      marginTop: 20,
+    },
 
-    marginTop: 35,
-  },
+    imageBtn: {
+      backgroundColor:
+        "#E0F2F1",
 
-  buttonText: {
-    color: "#fff",
-    fontSize: 17,
-    fontWeight: "bold",
-  },
+      height: 55,
+
+      borderRadius: 18,
+
+      justifyContent:
+        "center",
+
+      alignItems: "center",
+
+      marginTop: 20,
+    },
+
+    imageBtnText: {
+      color: "#009688",
+      fontSize: 16,
+      fontWeight: "bold",
+    },
+
+    button: {
+      backgroundColor:
+        "#009688",
+
+      height: 60,
+
+      borderRadius: 20,
+
+      justifyContent:
+        "center",
+
+      alignItems: "center",
+
+      marginTop: 25,
+    },
+
+    buttonText: {
+      color: "#fff",
+      fontSize: 17,
+      fontWeight: "bold",
+    },
 });

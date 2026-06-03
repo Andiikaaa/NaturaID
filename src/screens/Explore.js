@@ -1,19 +1,19 @@
 import React, {
-  useState,
   useEffect,
+  useState,
   useRef,
 } from "react";
 
 import {
   View,
   Text,
-  FlatList,
   Animated,
   StyleSheet,
   TextInput,
   TouchableOpacity,
   ImageBackground,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
 
 import {
@@ -31,7 +31,10 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 
-import axios from "axios";
+// IMPORT API SUPABASE
+import {
+  getWisata,
+} from "../api/wisataApi";
 
 export default function Explore() {
 
@@ -41,33 +44,40 @@ export default function Explore() {
   const [search, setSearch] =
     useState("");
 
-  // STATE API
-  const [wisataData, setWisataData] =
+  // STATE DATA
+  const [wisata, setWisata] =
     useState([]);
 
-  // LOADING STATE
+  // LOADING
   const [loading, setLoading] =
     useState(true);
 
-  // GET DATA API
-  const getWisata = async () => {
+  // FETCH DATA
+  const fetchWisata =
+    async () => {
 
     try {
 
-      const response =
-        await axios.get(
-          "https://6a1316e278d0434e0d5dcaee.mockapi.io/naturaid/wisata"
-        );
+      setLoading(true);
 
-      setWisataData(
-        response.data
+      const data =
+        await getWisata();
+
+      console.log(
+        "DATA DI EXPLORE:",
+        data
       );
 
-      setLoading(false);
+      setWisata(data);
 
     } catch (error) {
 
-      console.log(error);
+      console.log(
+        "ERROR EXPLORE:",
+        error
+      );
+
+    } finally {
 
       setLoading(false);
     }
@@ -75,15 +85,18 @@ export default function Explore() {
 
   // USE EFFECT
   useEffect(() => {
-    getWisata();
+    fetchWisata();
   }, []);
 
   // FILTER SEARCH
   const filteredWisata =
-    wisataData.filter((item) =>
-      item.nama
-        .toLowerCase()
-        .includes(search.toLowerCase())
+    wisata.filter((item) =>
+
+      item.nama_wisata
+        ?.toLowerCase()
+        .includes(
+          search.toLowerCase()
+        )
     );
 
   // ANIMATION
@@ -114,7 +127,9 @@ export default function Explore() {
     });
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={styles.container}
+    >
 
       {/* HEADER */}
       <Animated.View
@@ -134,13 +149,19 @@ export default function Explore() {
         <View style={styles.header}>
 
           <View>
-            <Text style={styles.smallText}>
+
+            <Text
+              style={styles.smallText}
+            >
               Explore Indonesia
             </Text>
 
-            <Text style={styles.title}>
+            <Text
+              style={styles.title}
+            >
               Nature ID 🌿
             </Text>
+
           </View>
 
           <TouchableOpacity
@@ -151,6 +172,7 @@ export default function Explore() {
               )
             }
           >
+
             <Text
               style={
                 styles.profileText
@@ -158,6 +180,7 @@ export default function Explore() {
             >
               H
             </Text>
+
           </TouchableOpacity>
 
         </View>
@@ -215,6 +238,7 @@ export default function Explore() {
             {
               opacity:
                 bannerOpacity,
+
               transform: [
                 {
                   translateY:
@@ -246,6 +270,7 @@ export default function Explore() {
               )
             }
           >
+
             <Text
               style={
                 styles.bannerBtnText
@@ -253,15 +278,22 @@ export default function Explore() {
             >
               Booking Now
             </Text>
+
           </TouchableOpacity>
 
         </Animated.View>
 
         {/* SECTION */}
-        <View style={styles.sectionRow}>
-          <Text style={styles.section}>
+        <View
+          style={styles.sectionRow}
+        >
+
+          <Text
+            style={styles.section}
+          >
             Popular Destination
           </Text>
+
         </View>
 
         {/* LOADING */}
@@ -269,165 +301,204 @@ export default function Explore() {
 
           <ActivityIndicator
             size="large"
-            color="blue"
+            color="#009688"
           />
 
         ) : (
 
-          <FlatList
-            data={filteredWisata}
-            keyExtractor={(item) =>
-              item.id.toString()
-            }
-            scrollEnabled={false}
-            renderItem={({ item }) => (
+          <>
+            {/* EMPTY */}
+            {wisata.length === 0 && (
 
-              <TouchableOpacity
-                activeOpacity={0.9}
-                style={styles.card}
-                onPress={() =>
-                  navigation.navigate(
-                    "DetailWisata",
-                    {
-                      wisataId:
-                        item.id,
-                    }
-                  )
+              <View
+                style={
+                  styles.emptyContainer
                 }
               >
 
-                {/* IMAGE */}
-                <ImageBackground
-                  source={{
-                    uri: item.gambar,
-                  }}
-                  style={styles.image}
-                  imageStyle={{
-                    borderTopLeftRadius: 30,
-                    borderTopRightRadius: 30,
-                  }}
-                >
-
-                  <View
-                    style={styles.overlay}
-                  />
-
-                  {/* FAVORITE */}
-                  <TouchableOpacity
-                    style={
-                      styles.favoriteBtn
-                    }
-                  >
-                    <Heart
-                      size={20}
-                      color="#fff"
-                      fill="#fff"
-                    />
-                  </TouchableOpacity>
-
-                </ImageBackground>
-
-                {/* CONTENT */}
-                <View
+                <Text
                   style={
-                    styles.content
+                    styles.emptyText
+                  }
+                >
+                  Data wisata kosong
+                </Text>
+
+              </View>
+
+            )}
+
+            {/* MAP DATA */}
+            {wisata.map(
+              (
+                item,
+                index
+              ) => (
+
+                <TouchableOpacity
+                  key={index}
+                  activeOpacity={0.9}
+                  style={styles.card}
+                  onPress={() =>
+                    navigation.navigate(
+                      "DetailWisata",
+                      {
+                        wisataId:
+                          item.id,
+                      }
+                    )
                   }
                 >
 
+                  {/* IMAGE */}
+                  <ImageBackground
+                    source={{
+                      uri:
+                        item.image_url,
+                    }}
+                    style={
+                      styles.image
+                    }
+                    imageStyle={{
+                      borderTopLeftRadius: 30,
+                      borderTopRightRadius: 30,
+                    }}
+                  >
+
+                    <View
+                      style={
+                        styles.overlay
+                      }
+                    />
+
+                    {/* FAVORITE */}
+                    <TouchableOpacity
+                      style={
+                        styles.favoriteBtn
+                      }
+                    >
+
+                      <Heart
+                        size={20}
+                        color="#fff"
+                        fill="#fff"
+                      />
+
+                    </TouchableOpacity>
+
+                  </ImageBackground>
+
+                  {/* CONTENT */}
                   <View
                     style={
-                      styles.rowBetween
+                      styles.content
                     }
                   >
 
-                    <View>
-
-                      <Text
-                        style={
-                          styles.cardTitle
-                        }
-                      >
-                        {item.nama}
-                      </Text>
-
-                      {/* LOCATION */}
-                      <View
-                        style={
-                          styles.locationRow
-                        }
-                      >
-
-                        <MapPin
-                          size={16}
-                          color="#888"
-                        />
-
-                        <Text
-                          style={
-                            styles.location
-                          }
-                        >
-                          {item.lokasi}
-                        </Text>
-
-                      </View>
-
-                      {/* RATING */}
-                      <View
-                        style={
-                          styles.ratingRow
-                        }
-                      >
-
-                        <Star
-                          size={18}
-                          color="#FFD700"
-                          fill="#FFD700"
-                        />
-
-                        <Text
-                          style={
-                            styles.rating
-                          }
-                        >
-                          {item.rating}
-                        </Text>
-
-                      </View>
-
-                    </View>
-
-                    {/* PRICE */}
                     <View
                       style={
-                        styles.priceBox
+                        styles.rowBetween
                       }
                     >
-                      <Text
-                        style={
-                          styles.price
-                        }
-                      >
-                        {item.harga}
-                      </Text>
 
-                      <Text
+                      <View>
+
+                        <Text
+                          style={
+                            styles.cardTitle
+                          }
+                        >
+                          {
+                            item.nama_wisata
+                          }
+                        </Text>
+
+                        {/* LOCATION */}
+                        <View
+                          style={
+                            styles.locationRow
+                          }
+                        >
+
+                          <MapPin
+                            size={16}
+                            color="#888"
+                          />
+
+                          <Text
+                            style={
+                              styles.location
+                            }
+                          >
+                            {
+                              item.lokasi
+                            }
+                          </Text>
+
+                        </View>
+
+                        {/* RATING */}
+                        <View
+                          style={
+                            styles.ratingRow
+                          }
+                        >
+
+                          <Star
+                            size={18}
+                            color="#FFD700"
+                            fill="#FFD700"
+                          />
+
+                          <Text
+                            style={
+                              styles.rating
+                            }
+                          >
+                            {
+                              item.rating
+                            }
+                          </Text>
+
+                        </View>
+
+                      </View>
+
+                      {/* PRICE */}
+                      <View
                         style={
-                          styles.perNight
+                          styles.priceBox
                         }
                       >
-                        /trip
-                      </Text>
+
+                        <Text
+                          style={
+                            styles.price
+                          }
+                        >
+                          Rp {item.harga}
+                        </Text>
+
+                        <Text
+                          style={
+                            styles.perNight
+                          }
+                        >
+                          /trip
+                        </Text>
+
+                      </View>
+
                     </View>
 
                   </View>
 
-                </View>
+                </TouchableOpacity>
 
-              </TouchableOpacity>
-
+              )
             )}
-          />
+
+          </>
 
         )}
 
@@ -437,235 +508,245 @@ export default function Explore() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles =
+  StyleSheet.create({
 
-  container: {
-    flex: 1,
-    backgroundColor: "#F7F8FC",
-  },
+    container: {
+      flex: 1,
+      backgroundColor:
+        "#F7F8FC",
+    },
 
-  headerWrapper: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
+    headerWrapper: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 100,
 
-    zIndex: 100,
+      backgroundColor:
+        "#F7F8FC",
 
-    backgroundColor: "#F7F8FC",
+      paddingHorizontal: 20,
+      paddingBottom: 20,
+      paddingTop: 45,
+    },
 
-    paddingHorizontal: 20,
-    paddingBottom: 20,
+    header: {
+      flexDirection: "row",
+      justifyContent:
+        "space-between",
+      alignItems: "center",
+    },
 
-    paddingTop: 45,
-  },
+    smallText: {
+      color: "#999",
+      fontSize: 16,
+    },
 
-  header: {
-    flexDirection: "row",
-    justifyContent:
-      "space-between",
-    alignItems: "center",
-  },
+    title: {
+      fontSize: 36,
+      fontWeight: "bold",
+      color: "#111",
+    },
 
-  smallText: {
-    color: "#999",
-    fontSize: 16,
-  },
+    profileBtn: {
+      width: 55,
+      height: 55,
+      borderRadius: 27,
 
-  title: {
-    fontSize: 36,
-    fontWeight: "bold",
-    color: "#111",
-  },
+      backgroundColor:
+        "#009688",
 
-  profileBtn: {
-    width: 55,
-    height: 55,
-    borderRadius: 27,
+      justifyContent:
+        "center",
 
-    backgroundColor: "#009688",
+      alignItems: "center",
+    },
 
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    profileText: {
+      color: "#fff",
+      fontWeight: "bold",
+      fontSize: 18,
+    },
 
-  profileText: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 18,
-  },
+    searchBox: {
+      height: 58,
+      backgroundColor:
+        "#fff",
 
-  searchBox: {
-    height: 58,
-    backgroundColor: "#fff",
+      borderRadius: 20,
 
-    borderRadius: 20,
+      flexDirection: "row",
+      alignItems: "center",
 
-    flexDirection: "row",
-    alignItems: "center",
+      paddingHorizontal: 18,
+      marginTop: 20,
+    },
 
-    paddingHorizontal: 18,
+    input: {
+      flex: 1,
+      marginLeft: 12,
+      fontSize: 15,
+      color: "#111",
+    },
 
-    marginTop: 20,
-  },
+    banner: {
+      marginHorizontal: 20,
+      backgroundColor:
+        "#009688",
 
-  input: {
-    flex: 1,
-    marginLeft: 12,
-    fontSize: 15,
-    color: "#111",
-  },
+      borderRadius: 35,
+      padding: 30,
+      marginBottom: 30,
+    },
 
-  banner: {
-    marginHorizontal: 20,
+    bannerTitle: {
+      color: "#fff",
+      fontSize: 32,
+      fontWeight: "bold",
+    },
 
-    backgroundColor: "#009688",
+    bannerDesc: {
+      color: "#D9FFFA",
+      fontSize: 16,
+      marginTop: 10,
+      lineHeight: 24,
+    },
 
-    borderRadius: 35,
+    bannerBtn: {
+      marginTop: 25,
+      backgroundColor:
+        "#fff",
 
-    padding: 30,
+      height: 55,
+      borderRadius: 18,
 
-    marginBottom: 30,
-  },
+      justifyContent:
+        "center",
 
-  bannerTitle: {
-    color: "#fff",
-    fontSize: 32,
-    fontWeight: "bold",
-  },
+      alignItems: "center",
+    },
 
-  bannerDesc: {
-    color: "#D9FFFA",
-    fontSize: 16,
-    marginTop: 10,
-    lineHeight: 24,
-  },
+    bannerBtnText: {
+      color: "#009688",
+      fontWeight: "bold",
+      fontSize: 16,
+    },
 
-  bannerBtn: {
-    marginTop: 25,
+    sectionRow: {
+      marginHorizontal: 20,
+      marginBottom: 18,
+    },
 
-    backgroundColor: "#fff",
+    section: {
+      fontSize: 24,
+      fontWeight: "bold",
+      color: "#111",
+    },
 
-    height: 55,
+    emptyContainer: {
+      alignItems: "center",
+      marginTop: 40,
+    },
 
-    borderRadius: 18,
+    emptyText: {
+      fontSize: 16,
+      color: "#777",
+    },
 
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    card: {
+      backgroundColor: "#fff",
+      borderRadius: 30,
+      overflow: "hidden",
 
-  bannerBtnText: {
-    color: "#009688",
-    fontWeight: "bold",
-    fontSize: 16,
-  },
+      marginHorizontal: 20,
+      marginBottom: 25,
+    },
 
-  sectionRow: {
-    marginHorizontal: 20,
-    marginBottom: 18,
-  },
+    image: {
+      width: "100%",
+      height: 240,
+    },
 
-  section: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#111",
-  },
+    overlay: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor:
+        "rgba(0,0,0,0.15)",
+    },
 
-  card: {
-    backgroundColor: "#fff",
+    favoriteBtn: {
+      width: 50,
+      height: 50,
+      borderRadius: 25,
 
-    borderRadius: 30,
+      backgroundColor:
+        "rgba(255,255,255,0.25)",
 
-    overflow: "hidden",
+      justifyContent:
+        "center",
 
-    marginHorizontal: 20,
-    marginBottom: 25,
-  },
+      alignItems: "center",
 
-  image: {
-    width: "100%",
-    height: 240,
-  },
+      alignSelf: "flex-end",
 
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
+      margin: 18,
+    },
 
-    backgroundColor:
-      "rgba(0,0,0,0.15)",
-  },
+    content: {
+      padding: 22,
+    },
 
-  favoriteBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    rowBetween: {
+      flexDirection: "row",
+      justifyContent:
+        "space-between",
+      alignItems: "center",
+    },
 
-    backgroundColor:
-      "rgba(255,255,255,0.25)",
+    cardTitle: {
+      fontSize: 28,
+      fontWeight: "bold",
+      color: "#111",
+    },
 
-    justifyContent: "center",
-    alignItems: "center",
+    locationRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginTop: 10,
+    },
 
-    alignSelf: "flex-end",
+    location: {
+      marginLeft: 6,
+      color: "#888",
+      fontSize: 16,
+    },
 
-    margin: 18,
-  },
+    ratingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginTop: 10,
+    },
 
-  content: {
-    padding: 22,
-  },
+    rating: {
+      marginLeft: 6,
+      fontSize: 18,
+      fontWeight: "bold",
+      color: "#111",
+    },
 
-  rowBetween: {
-    flexDirection: "row",
-    justifyContent:
-      "space-between",
-    alignItems: "center",
-  },
+    priceBox: {
+      alignItems: "flex-end",
+    },
 
-  cardTitle: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#111",
-  },
+    price: {
+      fontSize: 24,
+      fontWeight: "bold",
+      color: "#009688",
+    },
 
-  locationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-
-    marginTop: 10,
-  },
-
-  location: {
-    marginLeft: 6,
-    color: "#888",
-    fontSize: 16,
-  },
-
-  ratingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-
-    marginTop: 10,
-  },
-
-  rating: {
-    marginLeft: 6,
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#111",
-  },
-
-  priceBox: {
-    alignItems: "flex-end",
-  },
-
-  price: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#009688",
-  },
-
-  perNight: {
-    color: "#888",
-    marginTop: 4,
-  },
+    perNight: {
+      color: "#888",
+      marginTop: 4,
+    },
 });

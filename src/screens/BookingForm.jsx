@@ -34,7 +34,10 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 
-import axios from "axios";
+// IMPORT SUPABASE
+import {
+  supabase,
+} from "../libs/supabase";
 
 const { width } =
   Dimensions.get("window");
@@ -50,17 +53,27 @@ export default function BookingForm() {
   const [email, setEmail] =
     useState("");
 
-  const [wisata, setWisata] =
+  // DATA WISATA
+  const [wisata,
+    setWisata] =
+    useState({
+      id: 1,
+      nama_wisata:
+        "Bromo Mountain",
+      harga: 150000,
+    });
+
+  const [tanggal,
+    setTanggal] =
     useState("");
 
-  const [tanggal, setTanggal] =
-    useState("");
-
-  const [jumlah, setJumlah] =
+  const [jumlahOrang,
+    setJumlahOrang] =
     useState("");
 
   // LOADING
-  const [loading, setLoading] =
+  const [loading,
+    setLoading] =
     useState(false);
 
   // ANIMATION
@@ -77,6 +90,7 @@ export default function BookingForm() {
   useEffect(() => {
 
     Animated.parallel([
+
       Animated.timing(
         fadeAnim,
         {
@@ -95,7 +109,11 @@ export default function BookingForm() {
           useNativeDriver: true,
         }
       ),
+
     ]).start();
+
+    // GET BOOKING USER
+    getBooking();
 
   }, []);
 
@@ -103,70 +121,105 @@ export default function BookingForm() {
   const handleBooking =
     async () => {
 
-    if (
-      !nama ||
-      !email ||
-      !wisata ||
-      !tanggal ||
-      !jumlah
-    ) {
-      Alert.alert(
-        "Error",
-        "Semua form wajib diisi"
-      );
-
-      return;
-    }
-
-    setLoading(true);
-
     try {
 
-      // POST BOOKING
-      await axios.post(
-        "https://6a1316e278d0434e0d5dcaee.mockapi.io/naturaid/booking",
-        {
-          nama: nama,
-          email: email,
-          wisata: wisata,
-          tanggal: tanggal,
-          jumlah: jumlah,
-          createdAt:
-            new Date(),
-        }
-      );
+      setLoading(true);
 
-      setLoading(false);
+      // GET USER LOGIN
+      const {
+        data: { user },
+      } =
+        await supabase.auth.getUser();
+
+      // TOTAL HARGA
+      const total =
+        wisata.harga *
+        jumlahOrang;
+
+      // INSERT BOOKING
+      const { error } =
+        await supabase
+          .from("booking")
+          .insert({
+            user_id:
+              user.id,
+
+            wisata_id:
+              wisata.id,
+
+            tanggal_booking:
+              tanggal,
+
+            jumlah_orang:
+              jumlahOrang,
+
+            total_harga:
+              total,
+
+            status:
+              "pending",
+          });
+
+      if (error)
+        throw error;
 
       Alert.alert(
-        "Berhasil 🎉",
-        "Booking berhasil!"
+        "Success",
+        "Booking berhasil"
       );
 
       // RESET FORM
       setNama("");
       setEmail("");
-      setWisata("");
       setTanggal("");
-      setJumlah("");
+      setJumlahOrang("");
 
       navigation.goBack();
 
     } catch (error) {
 
-      console.log(error);
-
-      setLoading(false);
-
       Alert.alert(
         "Error",
-        "Booking gagal"
+        error.message
       );
+
+    } finally {
+
+      setLoading(false);
     }
   };
 
+  // GET BOOKING USER
+  const getBooking =
+    async () => {
+
+    const {
+      data: { user },
+    } =
+      await supabase.auth.getUser();
+
+    const {
+      data,
+      error,
+    } =
+      await supabase
+        .from("booking")
+        .select(`
+          *,
+          wisata (*)
+        `)
+        .eq(
+          "user_id",
+          user.id
+        );
+
+    console.log(data);
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={styles.container}
+    >
 
       {/* BACKGROUND */}
       <View style={styles.circle1} />
@@ -187,13 +240,19 @@ export default function BookingForm() {
               navigation.goBack()
             }
           >
+
             <ArrowLeft
               size={22}
               color="#009688"
             />
+
           </TouchableOpacity>
 
-          <Text style={styles.headerTitle}>
+          <Text
+            style={
+              styles.headerTitle
+            }
+          >
             Booking Wisata
           </Text>
 
@@ -219,12 +278,16 @@ export default function BookingForm() {
           {/* TOP */}
           <View style={styles.top}>
 
-            <Text style={styles.title}>
+            <Text
+              style={styles.title}
+            >
               Nature ID 🌿
             </Text>
 
             <Text
-              style={styles.subtitle}
+              style={
+                styles.subtitle
+              }
             >
               Book your favorite
               destination easily
@@ -236,7 +299,9 @@ export default function BookingForm() {
           <View style={styles.card}>
 
             {/* NAME */}
-            <View style={styles.inputBox}>
+            <View
+              style={styles.inputBox}
+            >
 
               <User
                 size={20}
@@ -253,7 +318,9 @@ export default function BookingForm() {
             </View>
 
             {/* EMAIL */}
-            <View style={styles.inputBox}>
+            <View
+              style={styles.inputBox}
+            >
 
               <Mail
                 size={20}
@@ -271,7 +338,9 @@ export default function BookingForm() {
             </View>
 
             {/* WISATA */}
-            <View style={styles.inputBox}>
+            <View
+              style={styles.inputBox}
+            >
 
               <MapPin
                 size={20}
@@ -280,15 +349,19 @@ export default function BookingForm() {
 
               <TextInput
                 placeholder="Destination"
-                value={wisata}
-                onChangeText={setWisata}
+                value={
+                  wisata.nama_wisata
+                }
+                editable={false}
                 style={styles.input}
               />
 
             </View>
 
             {/* DATE */}
-            <View style={styles.inputBox}>
+            <View
+              style={styles.inputBox}
+            >
 
               <Calendar
                 size={20}
@@ -307,7 +380,9 @@ export default function BookingForm() {
             </View>
 
             {/* TICKET */}
-            <View style={styles.inputBox}>
+            <View
+              style={styles.inputBox}
+            >
 
               <Ticket
                 size={20}
@@ -316,9 +391,9 @@ export default function BookingForm() {
 
               <TextInput
                 placeholder="Ticket Amount"
-                value={jumlah}
+                value={jumlahOrang}
                 onChangeText={
-                  setJumlah
+                  setJumlahOrang
                 }
                 keyboardType="numeric"
                 style={styles.input}
@@ -330,7 +405,9 @@ export default function BookingForm() {
             <TouchableOpacity
               style={styles.button}
               activeOpacity={0.8}
-              onPress={handleBooking}
+              onPress={
+                handleBooking
+              }
               disabled={loading}
             >
 
@@ -359,155 +436,165 @@ export default function BookingForm() {
         </Animated.View>
 
       </ScrollView>
+
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const styles =
+  StyleSheet.create({
 
-  container: {
-    flex: 1,
-    backgroundColor: "#F4FFFD",
-  },
+    container: {
+      flex: 1,
+      backgroundColor:
+        "#F4FFFD",
+    },
 
-  circle1: {
-    width: 300,
-    height: 300,
-    borderRadius: 150,
+    circle1: {
+      width: 300,
+      height: 300,
+      borderRadius: 150,
 
-    backgroundColor:
-      "rgba(0,150,136,0.12)",
+      backgroundColor:
+        "rgba(0,150,136,0.12)",
 
-    position: "absolute",
-    top: -100,
-    left: -80,
-  },
+      position: "absolute",
+      top: -100,
+      left: -80,
+    },
 
-  circle2: {
-    width: 220,
-    height: 220,
-    borderRadius: 110,
+    circle2: {
+      width: 220,
+      height: 220,
+      borderRadius: 110,
 
-    backgroundColor:
-      "rgba(0,150,136,0.10)",
+      backgroundColor:
+        "rgba(0,150,136,0.10)",
 
-    position: "absolute",
-    bottom: -60,
-    right: -40,
-  },
+      position: "absolute",
+      bottom: -60,
+      right: -40,
+    },
 
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
 
-    paddingHorizontal: 25,
-    paddingTop: 15,
-  },
+      paddingHorizontal: 25,
+      paddingTop: 15,
+    },
 
-  backBtn: {
-    width: 45,
-    height: 45,
+    backBtn: {
+      width: 45,
+      height: 45,
 
-    borderRadius: 15,
+      borderRadius: 15,
 
-    backgroundColor: "#fff",
+      backgroundColor:
+        "#fff",
 
-    justifyContent: "center",
-    alignItems: "center",
+      justifyContent:
+        "center",
 
-    elevation: 4,
-  },
+      alignItems: "center",
 
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
+      elevation: 4,
+    },
 
-    marginLeft: 15,
+    headerTitle: {
+      fontSize: 24,
+      fontWeight: "bold",
 
-    color: "#111",
-  },
+      marginLeft: 15,
 
-  content: {
-    paddingHorizontal: 25,
-    paddingVertical: 30,
-  },
+      color: "#111",
+    },
 
-  top: {
-    marginBottom: 30,
-  },
+    content: {
+      paddingHorizontal: 25,
+      paddingVertical: 30,
+    },
 
-  title: {
-    fontSize: 40,
-    fontWeight: "bold",
+    top: {
+      marginBottom: 30,
+    },
 
-    color: "#009688",
+    title: {
+      fontSize: 40,
+      fontWeight: "bold",
 
-    textAlign: "center",
-  },
+      color: "#009688",
 
-  subtitle: {
-    textAlign: "center",
+      textAlign: "center",
+    },
 
-    color: "#666",
+    subtitle: {
+      textAlign: "center",
 
-    marginTop: 10,
+      color: "#666",
 
-    fontSize: 15,
-  },
+      marginTop: 10,
 
-  card: {
-    backgroundColor: "#fff",
+      fontSize: 15,
+    },
 
-    borderRadius: 35,
+    card: {
+      backgroundColor: "#fff",
 
-    padding: 25,
-  },
+      borderRadius: 35,
 
-  inputBox: {
-    height: 60,
+      padding: 25,
+    },
 
-    backgroundColor: "#F7F9FC",
+    inputBox: {
+      height: 60,
 
-    borderRadius: 18,
+      backgroundColor:
+        "#F7F9FC",
 
-    flexDirection: "row",
-    alignItems: "center",
+      borderRadius: 18,
 
-    paddingHorizontal: 18,
+      flexDirection: "row",
+      alignItems: "center",
 
-    marginBottom: 18,
-  },
+      paddingHorizontal: 18,
 
-  input: {
-    flex: 1,
+      marginBottom: 18,
+    },
 
-    marginLeft: 12,
+    input: {
+      flex: 1,
 
-    fontSize: 15,
+      marginLeft: 12,
 
-    color: "#111",
-  },
+      fontSize: 15,
 
-  button: {
-    height: 60,
+      color: "#111",
+    },
 
-    backgroundColor: "#009688",
+    button: {
+      height: 60,
 
-    borderRadius: 18,
+      backgroundColor:
+        "#009688",
 
-    justifyContent: "center",
-    alignItems: "center",
+      borderRadius: 18,
 
-    marginTop: 10,
-  },
+      justifyContent:
+        "center",
 
-  buttonText: {
-    color: "#fff",
+      alignItems: "center",
 
-    fontSize: 17,
+      marginTop: 10,
+    },
 
-    fontWeight: "bold",
+    buttonText: {
+      color: "#fff",
 
-    letterSpacing: 1,
-  },
+      fontSize: 17,
+
+      fontWeight: "bold",
+
+      letterSpacing: 1,
+    },
 });
